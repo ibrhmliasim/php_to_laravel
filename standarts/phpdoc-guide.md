@@ -154,7 +154,7 @@ public function sendEmail(): void
 | `bool` | Логическое значение |
 | `array` | Массив без уточнения структуры |
 | `User` | Объект класса `User` |
-| `User|null` | Объект `User` или `null` |
+| `User`^`null` | Объект `User` или `null` |
 | `string[]` | Массив строк |
 | `User[]` | Массив объектов `User` |
 | `array<int, User>` | Массив с целочисленными ключами и значениями `User` |
