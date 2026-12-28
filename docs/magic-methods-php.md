@@ -17,6 +17,8 @@
 | `__set($name, $value)` | запись в **недоступное** свойство |
 | `__isset($name)` | `isset()`, `empty()`, `??` на недоступном свойстве |
 | `__unset($name)` | `unset()` на недоступном свойстве |
+| `__call($name, $args)` | вызов недоступного метода через `->` |
+| `__callStatic($name, $args)` | вызов недоступного метода через `::` |
  
 ### Что значит «недоступное»
  
@@ -203,6 +205,73 @@ public function __unset(string $name): void {
  
 ---
  
+## `__call`
+ 
+Срабатывает, когда через **объект** вызывают метод, которого нет или который закрыт. Объявляется **без** `static`.
+ 
+```php
+class Robot {
+    public function __call(string $name, array $args): mixed {
+        echo "$name, аргументов: " . count($args);
+        return null;
+    }
+}
+ 
+(new Robot())->jump('high'); // jump, аргументов: 1
+```
+ 
+- `$name` — имя вызванного метода.
+- `$args` — всегда массив: `['high']` или `[]`.
+ 
+---
+ 
+## `__callStatic`
+ 
+Срабатывает при вызове через **класс** (`::`). Обязательно `static`, поэтому `$this` внутри нет. Сам PHP методы не создаёт: что делать с вызовом, решаешь ты.
+ 
+```php
+class Calculator {
+    public function sum(int $a, int $b): int {
+        return $a + $b;
+    }
+}
+ 
+class Calc {
+    public static function __callStatic(string $name, array $args): mixed {
+        $calculator = new Calculator();
+ 
+        if (!is_callable([$calculator, $name])) {
+            throw new BadMethodCallException("Неизвестный метод: $name");
+        }
+ 
+        return $calculator->$name(...$args);
+    }
+}
+ 
+echo Calc::sum(2, 3); // 5
+```
+ 
+### Что такое `...`
+ 
+Распаковывает массив в отдельные аргументы по порядку: `sum(...[2, 3])` это `sum(2, 3)`.
+ 
+### Ловушки
+ 
+- **Регистр.** Имена методов в PHP не чувствительны к регистру: `Calc::SUM(2, 3)` вернёт `5`.
+- **Мало аргументов.** `Calc::sum(2)` даёт `ArgumentCountError`, тело `sum` не выполняется.
+- **`private`- метод.** `method_exists()` отвечает «есть ли», а `is_callable()` отвечает «можно ли вызвать отсюда».
+
+### Полная цепочка для `Calc::sum(2, 3)`:
+
+1. PHP ищет в `Calc` метод `sum` и не находит.
+2. PHP сам вызывает `__callStatic('sum', [2, 3])`: `$name = 'sum'`, `$args = [2, 3]`.
+3. Создаётся объект `Calculator`.
+4. Проверяется, можно ли вызвать у него `sum`.
+5. `$calculate->$name(...$args)` превращается в `$calculate->sum(2, 3)`.
+6. Результат `5` возвращается через `return` обратно в `echo`.
+ 
+---
+ 
 ## Всё вместе: класс `Config`
  
 Данные лежат в массиве, а снаружи выглядят как свойства.
@@ -281,5 +350,5 @@ var_dump($config->env);        // NULL
  
 ---
  
-*Дальше: `__call`, `__callStatic`, затем `__invoke` и `__toString`.*
+*Дальше: `__invoke` и `__toString`.*
  
